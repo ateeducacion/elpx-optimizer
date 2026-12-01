@@ -40,7 +40,10 @@ describe('optimize --normalize-names / --preset maximum', () => {
   it('documents the options and the default image size limits', async () => {
     const { stdout } = await runCli(['optimize', '--help']);
     expect(stdout).toContain('--preset NAME              conservative | balanced (default) | maximum (alias: aggressive)\n');
-    expect(stdout).toContain('--normalize-names MODE     off (default) | slug: clean file names (lower case, no\n');
+    expect(stdout).toContain('--normalize-names MODE     off | slug (default): clean file names (lower case, no\n');
+    // The CLI starts from APP_DEFAULTS, and the help says so.
+    expect(stdout).toContain('--remove-unused MODE       off | safe (default): remove files nothing refers to\n');
+    expect(stdout).toContain('--deduplicate MODE         off | exact (default): merge byte-identical files\n');
     expect(stdout).toContain('--image-max-dimension N    Downscale larger images (N px; default 2560/1920/1600), or "none"\n');
   });
 
