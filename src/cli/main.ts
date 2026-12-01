@@ -34,7 +34,7 @@ Examples:
   ${TOOL_NAME} validate "curso.elpx" --json
   ${TOOL_NAME} optimize "curso.elpx" --preset balanced --dry-run --json
   ${TOOL_NAME} optimize "curso.elpx" --preset balanced \\
-      --remove-unused safe --deduplicate exact \\
+      --normalize-names off \\
       --output "curso_optimized.elpx" --report "curso_optimization.json"
   ${TOOL_NAME} serve --host 127.0.0.1 --port 8080
 

@@ -168,8 +168,9 @@ every other entry copied byte for byte. Documents inside the document are not op
 
 ## Clean-up and restructuring
 
-All of these are off by default in the core and the CLI. The web app turns on clean file names by
-default and shows the other switches off.
+The CLI and the web app start with `--remove-unused safe`, `--deduplicate exact` and
+`--normalize-names slug` on, and `--flatten` and `--missing-references remove` off. A program that calls
+`normalizeOptions` directly gets everything off unless it asks.
 
 ### `--remove-unused safe`
 
