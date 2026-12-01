@@ -234,9 +234,12 @@ Projects collect file names such as `Copia de Foto Clase (2).JPG`: spaces, accen
 extensions and the markers operating systems add to copies. Names with spaces are fragile in
 eXeLearning itself (its exporter's `asset://` rewrite stops at whitespace, upstream-review §8.1).
 `--normalize-names slug` (`normalizeNames: "slug"`) renames user files the way WordPress's
-`sanitize_title` does: lower case, accents removed, only `a`–`z`, `0`–`9` and hyphens, copy markers
+`sanitize_title` does: lower case, accents removed, only letters, digits and hyphens, copy markers
 ("Copia de", "Copy of", "- copia", "copy 2", "(2)", "[3]") removed, extension in lower case, so that
-name becomes `foto-clase.jpg`. A taken name gets `-2`, `-3`… (WordPress's convention, rather than
+name becomes `foto-clase.jpg`. Letters of every script are kept (`κύτταρο.png` → `κυτταρο.png`,
+`照片.jpg` stays): before #92 they were dropped, and a course written in Greek, Russian, Arabic or
+Chinese had every file renamed to `archivo`, `archivo-2`… A name with nothing to clean it into
+(`---`) keeps its name. A taken name gets `-2`, `-3`… (WordPress's convention, rather than
 the `_2` used when flattening, which follows upstream's `flatten-elpx.ts`).
 
 Only the file name changes: folders are information the author chose (D9), and `custom/` files are
