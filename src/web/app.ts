@@ -373,7 +373,7 @@ export class App {
         step(this.t('helpStep4'), `${npx} inspect curso.elpx`),
         step(this.t('helpStep5'), `${npx} optimize curso.elpx --dry-run`),
         step(this.t('helpStep6'), `${npx} optimize curso.elpx`, this.t('helpStep6Note')),
-        step(this.t('helpStepMore'), `${npx} optimize curso.elpx \\\n  --remove-unused safe --deduplicate exact`),
+        step(this.t('helpStepMore'), `${npx} optimize curso.elpx \\\n  --normalize-names off`),
       ),
       h('h4', { className: 'h6 mt-4' }, this.t('helpDockerTitle')),
       h('p', { className: 'small' }, this.t('helpDocker')),

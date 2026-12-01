@@ -34,7 +34,7 @@ Examples:
   ${TOOL_NAME} validate "curso.elpx" --json
   ${TOOL_NAME} optimize "curso.elpx" --preset balanced --dry-run --json
   ${TOOL_NAME} optimize "curso.elpx" --preset balanced \\
-      --remove-unused safe --deduplicate exact \\
+      --normalize-names off \\
       --output "curso_optimized.elpx" --report "curso_optimization.json"
   ${TOOL_NAME} serve --host 127.0.0.1 --port 8080
 
@@ -81,13 +81,13 @@ Selection:
   --pdf-lossless             Rewrite PDFs without converting their images to JPEG
                              (the conservative preset already does this)
   --no-odf                   Do not recompress the images inside ODT and ODP attachments
-  --remove-unused MODE       off (default) | safe
-  --deduplicate MODE         off (default) | exact
+  --remove-unused MODE       off | safe (default): remove files nothing refers to
+  --deduplicate MODE         off | exact (default): merge byte-identical files
   --flatten MODE             off (default) | legacy: move files out of eXeLearning 3
                              folders (content/resources/<ODE-ID>/) into content/resources/
   --missing-references MODE  keep (default) | remove: take out references to files
                              that do not exist (images deleted, links keep their text)
-  --normalize-names MODE     off (default) | slug: clean file names (lower case, no
+  --normalize-names MODE     off | slug (default): clean file names (lower case, no
                              spaces, accents or copy markers); references are rewritten
   --exclude PATH             Keep this ZIP path untouched (repeatable)
   --config FILE              JSON file with options (same keys as the web app)

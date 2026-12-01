@@ -209,7 +209,7 @@ docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/work" ghcr.io/ateeducacion/
 docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/work" ghcr.io/ateeducacion/elpx-optimizer inspect /work/curso.elpx
 docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/work" ghcr.io/ateeducacion/elpx-optimizer optimize /work/curso.elpx --dry-run
 docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/work" ghcr.io/ateeducacion/elpx-optimizer optimize /work/curso.elpx \
-  --remove-unused safe --deduplicate exact
+  --normalize-names off
 ```
 
 The output (`curso_optimized.elpx`) is written next to the input in the mounted folder. The image

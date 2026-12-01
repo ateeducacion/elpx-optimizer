@@ -1872,7 +1872,7 @@ describe('side panels', () => {
       'Review a project without changing anything',
       'See the plan before applying it',
       'Optimize',
-      'Optionally, remove what is not used and merge what is repeated',
+      'To keep the file names as they are',
     ]);
     expect(titles(docker!)).toEqual(['Review a project without changing anything', 'See the plan before applying it', 'Optimize']);
     // The image's working directory is /work: a plain file name is enough.
