@@ -976,6 +976,14 @@ describe('analysis', () => {
   });
 });
 
+describe('a project that came inside a folder or a ZIP (#91)', () => {
+  it('says so with the findings, though the note is only informative', async () => {
+    await toReview(analysisResult({ diagnostics: [diag('package-container', 'info', { message: 'The project was inside a folder ("curso/")' })] }));
+    const items = [...openProblems().querySelectorAll('.diagnostics li')].map((li) => li.textContent);
+    expect(items).toEqual(['package-containerThe project was inside a folder ("curso/")']);
+  });
+});
+
 describe('eXeLearning 3 folders and broken references', () => {
   it('offers to tidy the folders and take out broken references, as cards with a switch', async () => {
     await toReview(legacyAnalysis());

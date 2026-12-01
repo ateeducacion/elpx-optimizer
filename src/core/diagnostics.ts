@@ -67,6 +67,11 @@ export const DIAGNOSTIC_CODES = {
   'zip-case-collision': { severity: 'warning', category: 'structure', description: 'Two entries differ only in letter case (they collide on some systems).' },
   'zip-unaccounted-bytes': { severity: 'info', category: 'structure', description: 'Bytes not referenced by the central directory; they are not preserved.' },
   'zip-archive-comment': { severity: 'info', category: 'information', description: 'The archive comment is not preserved.' },
+  'package-container': {
+    severity: 'info',
+    category: 'information',
+    description: 'The project was inside a folder or nested in a ZIP; it was opened, and is written, as the plain package.',
+  },
   'content-xml-invalid': { severity: 'fatal', category: 'structure', description: 'content.xml is not well-formed XML.' },
   'xml-security': { severity: 'fatal', category: 'security', description: 'content.xml uses forbidden constructs (entity declarations, external entities).' },
   'content-xml-not-ode': { severity: 'fatal', category: 'structure', description: 'content.xml does not have an <ode> root element.' },

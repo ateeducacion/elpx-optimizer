@@ -106,6 +106,37 @@ describe('analyzeArchive: inputs that are not usable projects', () => {
     expect(fatal(html)).toMatchObject({ code: 'not-an-elpx', message: expect.stringMatching(/web\/SCORM export/) });
   });
 
+  it('opens a package wrapped in one folder as the plain package (#91)', async () => {
+    const files = { 'content.xml': odeXml({}), 'content/resources/a.txt': 'x' };
+    const wrapped = Object.fromEntries(Object.entries(files).map(([n, b]) => [`curso-main/${n}`, b]));
+    const a = await analyzeBytes(zipFiles({ ...wrapped, '__MACOSX/curso-main/._content.xml': 'x', 'curso-main/._a.txt': 'x' }));
+    expect(a.result.ok).toBe(true);
+    expect(
+      a.archive?.entries
+        .filter((e) => !e.isDirectory)
+        .map((e) => e.name)
+        .sort(),
+    ).toEqual(['content.xml', 'content/resources/a.txt']);
+    expect(diags(a, 'package-container')[0]?.message).toMatch(/inside a folder \("curso-main\/"\)/);
+  });
+
+  it('opens the single package nested in a ZIP, one level down only (#91)', async () => {
+    const inner = buildElpx({});
+    const a = await analyzeBytes(zipFiles({ 'LEEME.txt': 'x', 'curso.elpx': inner }));
+    expect(a.result.ok).toBe(true);
+    expect(a.archive?.byName.has('content.xml')).toBe(true);
+    expect(diags(a, 'package-container')[0]?.message).toMatch(/curso\.elpx/);
+
+    expect(fatal(await analyzeBytes(zipFiles({ 'outer.elpx': zipFiles({ 'curso.elpx': inner }) }))).code).toBe('not-an-elpx');
+    expect(fatal(await analyzeBytes(zipFiles({ 'a.elpx': inner, 'b.elpx': inner })))).toMatchObject({
+      code: 'not-an-elpx',
+      message: expect.stringMatching(/several packages/),
+    });
+    // The inner package goes through the same hostile-input checks.
+    const bomb = await analyzeBytes(zipFiles({ 'curso.elpx': inner }), { limits: limits({ maxEntries: 1 }) });
+    expect(fatal(bomb).code).toBe('zip-limit');
+  });
+
   it('turns unexpected I/O errors into fatal diagnostics', async () => {
     const bytes = buildElpx({ components: [] });
     let reads = 0;

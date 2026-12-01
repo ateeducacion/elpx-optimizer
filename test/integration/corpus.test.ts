@@ -6,6 +6,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { access, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { unzipSync } from 'fflate';
 import { corpusPath, fingerprint, loadIndex, readCorpusFile, resourcesOf, stripResourcePaths, summarize } from 'elpx-test-corpus';
 import { EXIT } from '../../src/cli/exit-codes.js';
 import { removeDir, runCli, singleJson, tempDir } from '../helpers/cli.js';
@@ -14,12 +15,12 @@ import { nativeVideoAvailable } from '../helpers/native.js';
 const { cases } = loadIndex();
 const video = nativeVideoAvailable();
 
-/** eXeLearning opens these and the optimizer does not yet (#91). it.fails turns red when it does. */
-const NOT_OPENED_YET = ['edge/wrapped-in-folder', 'edge/nested-package'];
+/** Packages eXeLearning opens from a container: everything under one folder, or one .elpx inside a ZIP (#91). */
+const CONTAINED = ['edge/wrapped-in-folder', 'edge/nested-package'];
 /** eXeLearning cannot import these (exelearning#2865); the optimizer keeps their content and validate reports them. */
 const KEPT_THOUGH_BROKEN = ['invalid/missing-page-id'];
 /** Every package eXeLearning opens and that is safe to read. */
-const accepted = cases.filter((c) => c.expected.fingerprint && !NOT_OPENED_YET.includes(c.id));
+const accepted = cases.filter((c) => c.expected.fingerprint);
 /** Not a usable package, or one with an entry that climbs out of the extraction folder. */
 const refused = cases.filter((c) => c.expected.errors.some((e) => /^(ZIP_|CONTENT_XML_|XML_|NESTED_|UNSAFE_)/.test(e)));
 /**
@@ -56,13 +57,13 @@ function referenceCounts(bytes: Uint8Array): number[] {
 
 describe('the corpus as this suite reads it', () => {
   it('puts every case in exactly one group', () => {
-    const groups = [accepted.map((c) => c.id), refused.map((c) => c.id), NOT_OPENED_YET, KEPT_THOUGH_BROKEN].flat();
+    const groups = [accepted.map((c) => c.id), refused.map((c) => c.id), KEPT_THOUGH_BROKEN].flat();
     expect(groups.toSorted()).toEqual(cases.map((c) => c.id).toSorted());
   });
 
-  it('has every case this suite names, so it.fails cannot pass on a missing one', () => {
+  it('has every case this suite names', () => {
     const ids = new Set(cases.map((c) => c.id));
-    expect([...NOT_OPENED_YET, ...KEPT_THOUGH_BROKEN, VIDEO].filter((id) => !ids.has(id))).toEqual([]);
+    expect([...CONTAINED, ...KEPT_THOUGH_BROKEN, VIDEO].filter((id) => !ids.has(id))).toEqual([]);
   });
 
   it('maps or ignores every diagnostic code of the cases validate reads', () => {
@@ -125,12 +126,16 @@ describe('a corpus file that is not a usable package', () => {
     expect(r.code).toBe(EXIT.INVALID_INPUT);
     await expect(access(output)).rejects.toThrow();
   });
+});
 
-  // Only the CLI may fail here: that every id exists is checked above.
-  it.fails.each(NOT_OPENED_YET)('%s is optimized, as eXeLearning opens it (#91)', async (id) => {
+describe('a package inside a folder or inside a ZIP (#91)', () => {
+  it.each(CONTAINED)('%s comes out as the plain package, with the same content', async (id) => {
     const c = cases.find((x) => x.id === id)!;
-    const r = await runCli(['optimize', corpusPath(c.file), '--output', outputPath(c.id, 'opened'), '--json', '--quiet']);
-    expect(r.code).toBe(EXIT.SUCCESS);
+    const out = await optimize(c.file, outputPath(c.id, 'plain'), KEEP_FILES);
+    const names = Object.keys(unzipSync(out));
+    expect(names).toContain('content.xml');
+    expect(names.filter((n) => n.endsWith('.elpx') || n.startsWith('my-course-main/'))).toEqual([]);
+    expect(fingerprint(summarize(out))).toBe(c.expected.fingerprint);
   });
 });
 
