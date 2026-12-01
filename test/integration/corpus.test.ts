@@ -16,12 +16,19 @@ const video = nativeVideoAvailable();
 
 /** eXeLearning opens these and the optimizer does not yet (#91). it.fails turns red when it does. */
 const NOT_OPENED_YET = ['edge/wrapped-in-folder', 'edge/nested-package'];
+/** eXeLearning cannot import these (exelearning#2865); the optimizer keeps their content and validate reports them. */
+const KEPT_THOUGH_BROKEN = ['invalid/missing-page-id'];
 /** Every package eXeLearning opens and that is safe to read. */
 const accepted = cases.filter((c) => c.expected.fingerprint && !NOT_OPENED_YET.includes(c.id));
 /** Not a usable package, or one with an entry that climbs out of the extraction folder. */
 const refused = cases.filter((c) => c.expected.errors.some((e) => /^(ZIP_|CONTENT_XML_|XML_|NESTED_|UNSAFE_)/.test(e)));
-/** Leaves every file where it is and as many as there were, so the content must be identical. */
-const KEEP_FILES = ['--remove-unused', 'off', '--deduplicate', 'off', '--normalize-names', 'off'];
+/**
+ * Leaves every file where it is and as many as there were, so the content must be identical. Audio is
+ * off because WAV, AIFF and FLAC are converted to MP3, which renames them.
+ */
+const KEEP_FILES = ['--remove-unused', 'off', '--deduplicate', 'off', '--normalize-names', 'off', '--no-audio'];
+/** Encoded once, in the "identical" test, where its size is also checked. */
+const VIDEO = 'valid/video';
 
 /** Corpus diagnostic codes and the optimizer's own for the same finding. */
 const CODES: Record<string, string> = {
@@ -33,7 +40,36 @@ const CODES: Record<string, string> = {
   DUPLICATE_ID: 'ode-duplicate-id',
   NO_PAGES: 'ode-missing-nav',
   MISSING_NAV_STRUCTURES: 'ode-missing-nav',
+  MISSING_PAGE_ID: 'ode-structure',
+  MISSING_BLOCK_PAGE_ID: 'ode-structure',
+  MISSING_COMP_PAGE_ID: 'ode-structure',
 };
+/** Corpus codes validate does not report on purpose: unused files are an optimize finding (inspect), not a defect. */
+const IGNORED_CODES = ['UNUSED_RESOURCE'];
+
+/** `{{context_path}}/…` references in each iDevice, in document order. */
+function referenceCounts(bytes: Uint8Array): number[] {
+  return summarize(bytes).pages.flatMap((p) =>
+    p.blocks.flatMap((b) => b.idevices.map((d) => `${d.html}\n${d.json}`.match(/\{\{context_path\}\}\//g)?.length ?? 0)),
+  );
+}
+
+describe('the corpus as this suite reads it', () => {
+  it('puts every case in exactly one group', () => {
+    const groups = [accepted.map((c) => c.id), refused.map((c) => c.id), NOT_OPENED_YET, KEPT_THOUGH_BROKEN].flat();
+    expect(groups.toSorted()).toEqual(cases.map((c) => c.id).toSorted());
+  });
+
+  it('has every case this suite names, so it.fails cannot pass on a missing one', () => {
+    const ids = new Set(cases.map((c) => c.id));
+    expect([...NOT_OPENED_YET, ...KEPT_THOUGH_BROKEN, VIDEO].filter((id) => !ids.has(id))).toEqual([]);
+  });
+
+  it('maps or ignores every diagnostic code of the cases validate reads', () => {
+    const codes = [...accepted, ...cases.filter((c) => KEPT_THOUGH_BROKEN.includes(c.id))].flatMap((c) => [...c.expected.errors, ...c.expected.warnings]);
+    expect([...new Set(codes)].filter((code) => !(code in CODES) && !IGNORED_CODES.includes(code))).toEqual([]);
+  });
+});
 
 let dir: string;
 
@@ -61,22 +97,24 @@ describe('optimizing a corpus package', () => {
     const out = await optimize(c.file, outputPath(c.id, 'keep'), KEEP_FILES);
     expect(fingerprint(summarize(out))).toBe(c.expected.fingerprint);
     expect(resourcesOf(out)).toMatchObject({ missing: c.expected.resources.missing, unused: c.expected.resources.unused });
+    // The wasteful clip gets smaller, with the same content.
+    if (c.id === VIDEO && video) expect(out.length).toBeLessThan(c.size * 0.8);
   });
 
-  it.each(accepted)('$id: the default options change at most where files live', async (c) => {
+  it.each(accepted.filter((c) => c.id !== VIDEO))('$id: the default options change at most where files live', async (c) => {
     const out = await optimize(c.file, outputPath(c.id, 'default'));
-    const original = summarize(readCorpusFile(c.file));
-    expect(fingerprint(stripResourcePaths(summarize(out)))).toBe(fingerprint(stripResourcePaths(original)));
-    // Renaming, merging and removing files breaks no reference; the ones that were broken stay reported.
-    expect(resourcesOf(out).missing).toHaveLength(c.expected.resources.missing.length);
+    const original = readCorpusFile(c.file);
+    expect(fingerprint(stripResourcePaths(summarize(out)))).toBe(fingerprint(stripResourcePaths(summarize(original))));
+    // Renaming, merging and removing files breaks no reference, and every iDevice keeps as many as it had.
+    // ponytail: counts, not targets; which bytes each reference reaches is not checked, media are recompressed.
+    expect(resourcesOf(out).missing).toEqual(c.expected.resources.missing);
+    expect(referenceCounts(out)).toEqual(referenceCounts(original));
   });
 
-  it.runIf(video)('valid/video: the video gets smaller and the content stays the same', async () => {
-    const c = cases.find((x) => x.id === 'valid/video')!;
-    const out = await optimize(c.file, outputPath(c.id, 'video'), KEEP_FILES);
-    expect(out.length).toBeLessThan(c.size * 0.8);
-    expect(fingerprint(summarize(out))).toBe(c.expected.fingerprint);
-    expect(resourcesOf(out).present).toContain('content/resources/clip.mp4');
+  it.each(KEPT_THOUGH_BROKEN)('%s: optimized with its content kept', async (id) => {
+    const c = cases.find((x) => x.id === id)!;
+    const out = await optimize(c.file, outputPath(c.id, 'broken'), KEEP_FILES);
+    expect(fingerprint(summarize(out))).toBe(fingerprint(summarize(readCorpusFile(c.file))));
   });
 });
 
@@ -88,9 +126,11 @@ describe('a corpus file that is not a usable package', () => {
     await expect(access(output)).rejects.toThrow();
   });
 
+  // Only the CLI may fail here: that every id exists is checked above.
   it.fails.each(NOT_OPENED_YET)('%s is optimized, as eXeLearning opens it (#91)', async (id) => {
     const c = cases.find((x) => x.id === id)!;
-    await optimize(c.file, outputPath(c.id, 'opened'));
+    const r = await runCli(['optimize', corpusPath(c.file), '--output', outputPath(c.id, 'opened'), '--json', '--quiet']);
+    expect(r.code).toBe(EXIT.SUCCESS);
   });
 });
 
@@ -105,7 +145,7 @@ describe('validating a corpus package', () => {
     expect((await diagnostics(c.file)).filter((d) => d.severity === 'error')).toEqual([]);
   });
 
-  const expected = accepted.flatMap((c) =>
+  const expected = [...accepted, ...cases.filter((c) => KEPT_THOUGH_BROKEN.includes(c.id))].flatMap((c) =>
     [...c.expected.errors, ...c.expected.warnings].filter((code) => code in CODES).map((code) => ({ id: c.id, file: c.file, code })),
   );
   it.each(expected)('$id reports $code', async ({ file, code }) => {
