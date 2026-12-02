@@ -2,12 +2,13 @@ import { ElpxError, errorMessage } from '../errors.js';
 import { throwIfCancelled, type CancelSignal } from '../cancel.js';
 import { diagnostic, sortDiagnostics, type Diagnostic, type DiagnosticCode } from '../diagnostics.js';
 import type { Limits } from '../limits.js';
-import { streamRange, type ByteSource } from '../io/byte-source.js';
+import { MemoryByteSource, streamRange, type ByteSource } from '../io/byte-source.js';
 import { Sha256 } from '../io/hash.js';
-import { bytesEqual, utf8DecodeStrict } from '../io/text.js';
+import { bytesEqual, utf8DecodeStrict, utf8Encode } from '../io/text.js';
 import { openZip, readEntry, readEntryBytes, type ZipArchive, type ZipEntry } from '../zip/reader.js';
-import { basename, displayName, extname } from '../zip/names.js';
-import { detectPackage, type Detection } from '../format/detect.js';
+import { assertSafeEntryName, basename, displayName, extname } from '../zip/names.js';
+import { FLAG_UTF8 } from '../zip/constants.js';
+import { detectPackage, isMacJunk, type Detection } from '../format/detect.js';
 import { parseContentXml, type OdeDocument } from '../format/content-xml.js';
 import { MANIFEST_PATH, manifestDiff, parseManifest, type ElpxManifest } from '../format/manifest.js';
 import { SNIFF_BYTES, extensionMatches, sniff, type SniffResult } from '../media/sniff.js';
@@ -122,9 +123,35 @@ export async function analyzeArchive(source: ByteSource, options: AnalyzeOptions
     }
     return fail(inputSha, errorDiagnostic(error));
   }
-  for (const w of archive.warnings) diagnostics.push(diagnostic(w.code, w.message, w.entry ? { resource: w.entry } : {}));
-
-  const detection: Detection = detectPackage(archive);
+  let detection: Detection = detectPackage(archive);
+  // A wrapped archive's warnings are reported below, once, with the names of the plain package.
+  if (detection.kind !== 'wrapped') {
+    for (const w of archive.warnings) diagnostics.push(diagnostic(w.code, w.message, w.entry ? { resource: w.entry } : {}));
+  }
+  // A project inside a folder or nested in a ZIP is opened as eXeLearning opens it, one level only (#91).
+  let container: Analysis['container'];
+  if (detection.kind === 'wrapped' || detection.kind === 'nested') {
+    container = detection.kind;
+    const what = detection.kind === 'wrapped' ? `inside a folder ("${detection.folder}/")` : `nested in a ZIP (${detection.entry})`;
+    try {
+      archive =
+        detection.kind === 'wrapped'
+          ? unwrapFolder(archive, detection.folder, limits.maxPathDepth)
+          : await openZip(
+              new MemoryByteSource(
+                await readEntryBytes(archive, archive.byName.get(detection.entry)!, limits.maxEntryUncompressedBytes, signal ? { signal } : {}),
+              ),
+              limits,
+              signal,
+            );
+    } catch (error) {
+      if (error instanceof ElpxError && error.code === 'cancelled') throw error;
+      return fail(inputSha, errorDiagnostic(error));
+    }
+    for (const w of archive.warnings) diagnostics.push(diagnostic(w.code, w.message, w.entry ? { resource: w.entry } : {}));
+    diagnostics.push(diagnostic('package-container', `The project was ${what}; it is read, and written, as the plain package.`));
+    detection = detectPackage(archive);
+  }
   if (detection.kind !== 'elpx') {
     const code: DiagnosticCode = detection.kind === 'legacy-elp' ? 'legacy-elp' : 'not-an-elpx';
     return withArchive(fail(inputSha, diagnostic(code, detection.reason)), archive);
@@ -350,7 +377,28 @@ export async function analyzeArchive(source: ByteSource, options: AnalyzeOptions
     media: { probed: probes.size > 0, ...(mediaEngine ? { engine: mediaEngine } : {}), ...(mediaNote ? { note: mediaNote } : {}) },
   };
   progress({ stage: 'done' });
-  return { result, archive, ode, ...(manifest ? { manifest } : {}), texts, references, probes, images, pdfs, odfs };
+  return { result, archive, ode, ...(manifest ? { manifest } : {}), texts, references, probes, images, pdfs, odfs, ...(container ? { container } : {}) };
+}
+
+/**
+ * The archive seen without its single top-level folder: names (and the raw names a rewrite stores) lose
+ * the prefix, and what macOS Finder adds is left out. The bytes stay where they are in the source.
+ */
+function unwrapFolder(archive: ZipArchive, folder: string, maxPathDepth: number): ZipArchive {
+  const prefix = `${folder}/`;
+  const entries = archive.entries
+    .filter((e) => e.name.startsWith(prefix) && e.name !== prefix && !isMacJunk(e.name))
+    .map((e, index): ZipEntry => {
+      const name = e.name.slice(prefix.length);
+      // A shortened name is checked again: "curso/C:/x" was safe, "C:/x" is not.
+      assertSafeEntryName(name, maxPathDepth);
+      const nonAscii = [...name].some((c) => c.charCodeAt(0) > 0x7f);
+      return { ...e, index, name, rawName: utf8Encode(name), flags: nonAscii ? e.flags | FLAG_UTF8 : e.flags };
+    });
+  const warnings = archive.warnings
+    .filter((w) => w.entry === undefined || (w.entry.startsWith(prefix) && !isMacJunk(w.entry)))
+    .map((w) => (w.entry === undefined ? w : { ...w, entry: w.entry.slice(prefix.length) }));
+  return { ...archive, entries, warnings, byName: new Map(entries.map((e) => [e.name, e])) };
 }
 
 function withArchive(a: Analysis, archive: ZipArchive): Analysis {

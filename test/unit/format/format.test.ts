@@ -45,7 +45,12 @@ describe('detectPackage', () => {
     [{ 'EPUB/content.xml': '<ode/>', 'EPUB/x.html': 'x' }, 'epub', /EPUB export/],
     [{ 'project.elpx': 'PK', 'readme.txt': 'x' }, 'nested', /project\.elpx/],
     [{ 'Other.ELP': 'x' }, 'nested', /Other\.ELP/],
+    [{ 'a.elpx': 'x', 'b.elpx': 'y' }, 'several-packages', /a\.elpx, b\.elpx/],
+    [{ 'inner.zip': 'x' }, 'unknown-zip', /inner\.zip/],
     [{ 'proyecto/content.xml': '<ode/>', 'proyecto/index.html': 'x', 'proyecto/': '' }, 'wrapped', /"proyecto\/"/],
+    // What macOS Finder adds to a compressed folder does not hide the folder.
+    [{ 'proyecto/content.xml': '<ode/>', '__MACOSX/proyecto/._content.xml': 'x', 'proyecto/._index.html': 'x' }, 'wrapped', /"proyecto\/"/],
+    [{ '__MACOSX/._course.elpx': 'x', 'course.elpx': 'x' }, 'nested', /course\.elpx/],
     [{ 'index.html': 'x', 'libs/a.js': 'x' }, 'html-export', /web\/SCORM/],
     [{ 'imsmanifest.xml': '<m/>' }, 'html-export', /web\/SCORM/],
     [{ 'folder/readme.txt': 'x', 'folder/b.txt': 'y' }, 'unknown-zip', /does not contain content\.xml/],
@@ -327,5 +332,12 @@ describe('parseContentXml', () => {
     }
     expect(error).toBeInstanceOf(ElpxError);
     expect((error as ElpxError).code).toBe(code);
+  });
+});
+
+describe('detectPackage: what a container holds (#91)', () => {
+  it('names the folder of a wrapped package and the entry of a nested one', async () => {
+    expect(detectPackage(await archiveOf({ 'p/content.xml': '<ode/>', '__MACOSX/p/._x': '' }))).toMatchObject({ kind: 'wrapped', folder: 'p' });
+    expect(detectPackage(await archiveOf({ 'LEEME.txt': 'x', 'curso.elpx': 'x' }))).toMatchObject({ kind: 'nested', entry: 'curso.elpx' });
   });
 });

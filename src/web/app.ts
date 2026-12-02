@@ -1089,7 +1089,12 @@ export class App {
   private renderDiagnostics(list: readonly Diagnostic[]): HTMLElement {
     const count = (s: string): number => list.filter((d) => d.severity === s).length;
     const visible = list.filter(
-      (d) => d.severity !== 'info' || d.code === 'external-reference' || d.code === 'duplicate-content' || d.code === 'legacy-resource-folders',
+      (d) =>
+        d.severity !== 'info' ||
+        d.code === 'external-reference' ||
+        d.code === 'duplicate-content' ||
+        d.code === 'legacy-resource-folders' ||
+        d.code === 'package-container',
     );
     const summary =
       list.length === 0 ? this.t('problemsNone') : this.t('problemsCount', { errors: count('error'), warnings: count('warning'), info: count('info') });

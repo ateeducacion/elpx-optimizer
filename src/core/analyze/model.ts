@@ -179,4 +179,6 @@ export interface Analysis {
   readonly pdfs?: ReadonlyMap<string, PdfInfo>;
   /** ODT/ODP attachments opened as packages. */
   readonly odfs?: ReadonlyMap<string, OdfInfo>;
+  /** Set when the project came inside a folder or nested in a ZIP; the archive is then the plain package. */
+  readonly container?: 'wrapped' | 'nested';
 }

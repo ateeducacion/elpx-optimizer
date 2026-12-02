@@ -378,7 +378,8 @@ export async function optimizeArchive(
     const structural = applied.some(
       (r) => r.op === 'move-resource' || r.op === 'rename-resource' || r.op === 'remove-missing-reference' || r.op === 'replace-screenshot',
     );
-    if (applied.length === 0 || (sizeAfter >= source.size && !structural)) {
+    // Taking the project out of its folder or outer ZIP is a wanted change too: a copy would keep it there.
+    if (!analysis.container && (applied.length === 0 || (sizeAfter >= source.size && !structural))) {
       const copy = await target.useOriginal(source);
       const outSha = await hashSource(copy, signal);
       validations.push({ name: 'no-improvement-copy', ok: outSha === analysis.result.input.sha256, detail: 'Delivered a byte-for-byte copy of the input' });

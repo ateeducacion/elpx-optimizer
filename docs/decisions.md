@@ -478,3 +478,18 @@ Measured with the same options (CLI / web): `cansat.elpx` −20.5 % / −20.0 %,
 `guardianes-de-timanfaya.elpx` −56.0 % / −55.9 %, `el-misterio-de-la-mascota-perdida.elpx` −12.2 % /
 −12.2 % (the same bytes). What is left is the JPEG encoders (sharp's and jSquash's MozJPEG) and the
 FFmpeg builds.
+
+## D27. Projects inside a folder or a ZIP are opened, and written as the plain package
+
+eXeLearning's importer strips a single top-level folder (what GitHub's "Download ZIP" or a folder
+compressed with macOS Finder produce) and opens the one `.elp`/`.elpx` inside a ZIP that has no
+`content.xml` (upstream-review §2, "Wrapped" and "Nested"). Both used to be refused. Now
+`analyzeArchive` does the same, one level only: a wrapped archive is read through a view of its
+entries without the folder (and without `__MACOSX/` and `._*` files), and a nested package is
+inflated into memory (within `maxEntryUncompressedBytes`) and opened with the same hostile-input
+limits as any input. A package nested twice, or wrapped inside a nested one, is refused, and so is a
+ZIP with several packages. An informative `package-container` diagnostic says what happened.
+
+The output is always the plain package, named `<name>_optimized.elpx`, even when nothing else
+changes: delivering a byte copy would hand back the folder or the outer ZIP. Inspect and validate
+report on the plain package. (#91)

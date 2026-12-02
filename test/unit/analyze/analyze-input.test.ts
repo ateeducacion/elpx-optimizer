@@ -106,6 +106,37 @@ describe('analyzeArchive: inputs that are not usable projects', () => {
     expect(fatal(html)).toMatchObject({ code: 'not-an-elpx', message: expect.stringMatching(/web\/SCORM export/) });
   });
 
+  it('opens a package wrapped in one folder as the plain package (#91)', async () => {
+    const files = { 'content.xml': odeXml({}), 'content/resources/a.txt': 'x' };
+    const wrapped = Object.fromEntries(Object.entries(files).map(([n, b]) => [`curso-main/${n}`, b]));
+    const a = await analyzeBytes(zipFiles({ ...wrapped, '__MACOSX/curso-main/._content.xml': 'x', 'curso-main/._a.txt': 'x' }));
+    expect(a.result.ok).toBe(true);
+    expect(
+      a.archive?.entries
+        .filter((e) => !e.isDirectory)
+        .map((e) => e.name)
+        .sort(),
+    ).toEqual(['content.xml', 'content/resources/a.txt']);
+    expect(diags(a, 'package-container')[0]?.message).toMatch(/inside a folder \("curso-main\/"\)/);
+  });
+
+  it('opens the single package nested in a ZIP, one level down only (#91)', async () => {
+    const inner = buildElpx({});
+    const a = await analyzeBytes(zipFiles({ 'LEEME.txt': 'x', 'curso.elpx': inner }));
+    expect(a.result.ok).toBe(true);
+    expect(a.archive?.byName.has('content.xml')).toBe(true);
+    expect(diags(a, 'package-container')[0]?.message).toMatch(/curso\.elpx/);
+
+    expect(fatal(await analyzeBytes(zipFiles({ 'outer.elpx': zipFiles({ 'curso.elpx': inner }) }))).code).toBe('not-an-elpx');
+    expect(fatal(await analyzeBytes(zipFiles({ 'a.elpx': inner, 'b.elpx': inner })))).toMatchObject({
+      code: 'not-an-elpx',
+      message: expect.stringMatching(/several packages/),
+    });
+    // The inner package goes through the same hostile-input checks.
+    const bomb = await analyzeBytes(zipFiles({ 'curso.elpx': inner }), { limits: limits({ maxEntries: 1 }) });
+    expect(fatal(bomb).code).toBe('zip-limit');
+  });
+
   it('turns unexpected I/O errors into fatal diagnostics', async () => {
     const bytes = buildElpx({ components: [] });
     let reads = 0;
@@ -167,6 +198,72 @@ describe('analyzeArchive: cancellation', () => {
     }
     expect(cancelled).toBeGreaterThan(20);
     expect(completed).toBe(1);
+  });
+
+  it('can be cancelled while it opens a nested or wrapped project (#91)', async () => {
+    const inner = buildElpx({});
+    for (const bytes of [zipFiles({ 'curso.elpx': inner }), zipFiles({ 'Año/content.xml': odeXml({}) })]) {
+      let cancelled = 0;
+      for (let k = 0; k < 200; k++) {
+        let checks = 0;
+        const signal: CancelSignal = {
+          get aborted() {
+            return ++checks > k;
+          },
+          addEventListener: () => undefined,
+          removeEventListener: () => undefined,
+        };
+        try {
+          const a = await analyzeArchive(new MemoryByteSource(bytes), { limits: limits(), signal });
+          expect(a.result.ok).toBe(true);
+          // A folder with a non-ASCII name: the shortened names are stored as UTF-8.
+          expect(a.archive?.byName.has('content.xml')).toBe(true);
+          break;
+        } catch (error) {
+          expect(error).toBeInstanceOf(CancelledError);
+          cancelled++;
+        }
+      }
+      expect(cancelled).toBeGreaterThan(2);
+    }
+  });
+
+  it('keeps the warnings of the inner package and names non-ASCII entries as UTF-8 (#91)', async () => {
+    // An inner entry whose name has no UTF-8 flag gets a name-encoding note, as in any package.
+    const latin1 = new Uint8Array([...enc.encode('content/resources/caf'), 0xe9, ...enc.encode('.txt')]);
+    const inner = craftZip(
+      [
+        { name: 'content.xml', data: odeXml({}) },
+        { name: latin1, data: 'x', flags: 0, central: { flags: 0 } },
+      ],
+      { comment: 'made by hand' },
+    );
+    const a = await analyzeBytes(zipFiles({ 'curso.elpx': inner }));
+    expect(codes(a)).toEqual(expect.arrayContaining(['package-container', 'zip-name-encoding', 'zip-archive-comment']));
+
+    // A wrapped archive's notes name the entries of the plain package, once.
+    const latin1Wrapped = new Uint8Array([...enc.encode('p/content/resources/caf'), 0xe9, ...enc.encode('.txt')]);
+    const noted = await analyzeBytes(
+      craftZip([
+        { name: 'p/content.xml', data: odeXml({}) },
+        { name: latin1Wrapped, data: 'x', flags: 0, central: { flags: 0 } },
+      ]),
+    );
+    expect(diags(noted, 'zip-name-encoding').map((d) => d.resource)).toEqual([expect.stringMatching(/^content\/resources\/caf/)]);
+
+    // A name that is only safe with the folder in front is refused once the folder is gone.
+    const unsafe = await analyzeBytes(
+      craftZip([
+        { name: 'p/content.xml', data: odeXml({}) },
+        { name: 'p/C:/x.txt', data: 'x' },
+      ]),
+    );
+    expect(fatal(unsafe).code).toBe('zip-security');
+
+    const wrapped = await analyzeBytes(zipFiles({ 'p/content.xml': odeXml({}), 'p/content/resources/ñ.txt': 'x' }));
+    const entry = wrapped.archive!.byName.get('content/resources/ñ.txt')!;
+    expect(new TextDecoder().decode(entry.rawName)).toBe('content/resources/ñ.txt');
+    expect(entry.flags & 0x0800).toBe(0x0800);
   });
 
   it('rethrows a cancellation raised by the media engine', async () => {
