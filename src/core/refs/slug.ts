@@ -1,6 +1,8 @@
 /**
  * Clean file names, in the spirit of WordPress's sanitize_title: lower case,
  * no accents, and only letters, digits and hyphens, keeping the extension.
+ * Letters of every script are kept (照片, κυτταρο, фото), so a course written in
+ * another language keeps meaningful names (#92).
  * Markers left by copying files are removed first ("Copia de …", "… - copia",
  * "… copy 2", "… (2)"), so "Copia de Foto Clase (2).JPG" becomes
  * "foto-clase.jpg". Extensions of known formats repeated before the real one
@@ -34,23 +36,35 @@ function stripCopyMarkers(base: string): string {
   }
 }
 
-/** Turns text into a slug: lower case ASCII letters, digits and single hyphens. */
+/**
+ * Turns text into a slug: lower-case letters of any script, digits and single hyphens. Accents of
+ * Latin, Greek and Cyrillic letters (combining diacritics U+0300–U+036F) are removed; other marks
+ * (Devanagari vowel signs, Japanese dakuten…) belong to their letters and stay, recomposed by NFC.
+ */
 export function slugify(text: string): string {
-  return text
-    .normalize('NFKD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/ß/g, 'ss')
-    .replace(/[æÆ]/g, 'ae')
-    .replace(/[øØ]/g, 'o')
-    .replace(/[łŁ]/g, 'l')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
+  return (
+    text
+      .normalize('NFKD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/ß/g, 'ss')
+      .replace(/[æÆ]/g, 'ae')
+      .replace(/[øØ]/g, 'o')
+      .replace(/[łŁ]/g, 'l')
+      .toLowerCase()
+      // Variation selectors and enclosing marks (emoji, keycaps) belong to no letter, and a mark with no
+      // letter or digit to sit on would be left as an invisible name (a heart emoji alone gave U+FE0F).
+      .replace(/[\p{Variation_Selector}\p{Me}]/gu, '')
+      .replace(/(^|[^\p{L}\p{N}\p{M}])\p{M}+/gu, '$1')
+      .replace(/[^\p{L}\p{N}\p{M}]+/gu, '-')
+      .replace(/^-+|-+$/g, '')
+      .normalize('NFC')
+  );
 }
 
-/** The clean version of a file name (only the name: folders are not touched). */
+/** The clean version of a file name (only the name: folders are not touched). A name with nothing to clean it into stays as it is. */
 export function cleanFileName(name: string): string {
   const { base, ext } = splitExtension(name);
-  const slug = slugify(stripCopyMarkers(base)) || slugify(base) || 'archivo';
+  const slug = slugify(stripCopyMarkers(base)) || slugify(base);
+  if (!slug) return name;
   return ext ? `${slug}.${ext}` : slug;
 }
