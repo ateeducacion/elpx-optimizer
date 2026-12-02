@@ -6,7 +6,7 @@ import { MemoryByteSource, streamRange, type ByteSource } from '../io/byte-sourc
 import { Sha256 } from '../io/hash.js';
 import { bytesEqual, utf8DecodeStrict, utf8Encode } from '../io/text.js';
 import { openZip, readEntry, readEntryBytes, type ZipArchive, type ZipEntry } from '../zip/reader.js';
-import { basename, displayName, extname } from '../zip/names.js';
+import { assertSafeEntryName, basename, displayName, extname } from '../zip/names.js';
 import { FLAG_UTF8 } from '../zip/constants.js';
 import { detectPackage, isMacJunk, type Detection } from '../format/detect.js';
 import { parseContentXml, type OdeDocument } from '../format/content-xml.js';
@@ -123,9 +123,11 @@ export async function analyzeArchive(source: ByteSource, options: AnalyzeOptions
     }
     return fail(inputSha, errorDiagnostic(error));
   }
-  for (const w of archive.warnings) diagnostics.push(diagnostic(w.code, w.message, w.entry ? { resource: w.entry } : {}));
-
   let detection: Detection = detectPackage(archive);
+  // A wrapped archive's warnings are reported below, once, with the names of the plain package.
+  if (detection.kind !== 'wrapped') {
+    for (const w of archive.warnings) diagnostics.push(diagnostic(w.code, w.message, w.entry ? { resource: w.entry } : {}));
+  }
   // A project inside a folder or nested in a ZIP is opened as eXeLearning opens it, one level only (#91).
   let container: Analysis['container'];
   if (detection.kind === 'wrapped' || detection.kind === 'nested') {
@@ -134,7 +136,7 @@ export async function analyzeArchive(source: ByteSource, options: AnalyzeOptions
     try {
       archive =
         detection.kind === 'wrapped'
-          ? unwrapFolder(archive, detection.folder)
+          ? unwrapFolder(archive, detection.folder, limits.maxPathDepth)
           : await openZip(
               new MemoryByteSource(
                 await readEntryBytes(archive, archive.byName.get(detection.entry)!, limits.maxEntryUncompressedBytes, signal ? { signal } : {}),
@@ -382,16 +384,21 @@ export async function analyzeArchive(source: ByteSource, options: AnalyzeOptions
  * The archive seen without its single top-level folder: names (and the raw names a rewrite stores) lose
  * the prefix, and what macOS Finder adds is left out. The bytes stay where they are in the source.
  */
-function unwrapFolder(archive: ZipArchive, folder: string): ZipArchive {
+function unwrapFolder(archive: ZipArchive, folder: string, maxPathDepth: number): ZipArchive {
   const prefix = `${folder}/`;
   const entries = archive.entries
     .filter((e) => e.name.startsWith(prefix) && e.name !== prefix && !isMacJunk(e.name))
     .map((e, index): ZipEntry => {
       const name = e.name.slice(prefix.length);
+      // A shortened name is checked again: "curso/C:/x" was safe, "C:/x" is not.
+      assertSafeEntryName(name, maxPathDepth);
       const nonAscii = [...name].some((c) => c.charCodeAt(0) > 0x7f);
       return { ...e, index, name, rawName: utf8Encode(name), flags: nonAscii ? e.flags | FLAG_UTF8 : e.flags };
     });
-  return { ...archive, entries, byName: new Map(entries.map((e) => [e.name, e])) };
+  const warnings = archive.warnings
+    .filter((w) => w.entry === undefined || (w.entry.startsWith(prefix) && !isMacJunk(w.entry)))
+    .map((w) => (w.entry === undefined ? w : { ...w, entry: w.entry.slice(prefix.length) }));
+  return { ...archive, entries, warnings, byName: new Map(entries.map((e) => [e.name, e])) };
 }
 
 function withArchive(a: Analysis, archive: ZipArchive): Analysis {

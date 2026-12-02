@@ -241,6 +241,25 @@ describe('analyzeArchive: cancellation', () => {
     const a = await analyzeBytes(zipFiles({ 'curso.elpx': inner }));
     expect(codes(a)).toEqual(expect.arrayContaining(['package-container', 'zip-name-encoding', 'zip-archive-comment']));
 
+    // A wrapped archive's notes name the entries of the plain package, once.
+    const latin1Wrapped = new Uint8Array([...enc.encode('p/content/resources/caf'), 0xe9, ...enc.encode('.txt')]);
+    const noted = await analyzeBytes(
+      craftZip([
+        { name: 'p/content.xml', data: odeXml({}) },
+        { name: latin1Wrapped, data: 'x', flags: 0, central: { flags: 0 } },
+      ]),
+    );
+    expect(diags(noted, 'zip-name-encoding').map((d) => d.resource)).toEqual([expect.stringMatching(/^content\/resources\/caf/)]);
+
+    // A name that is only safe with the folder in front is refused once the folder is gone.
+    const unsafe = await analyzeBytes(
+      craftZip([
+        { name: 'p/content.xml', data: odeXml({}) },
+        { name: 'p/C:/x.txt', data: 'x' },
+      ]),
+    );
+    expect(fatal(unsafe).code).toBe('zip-security');
+
     const wrapped = await analyzeBytes(zipFiles({ 'p/content.xml': odeXml({}), 'p/content/resources/ñ.txt': 'x' }));
     const entry = wrapped.archive!.byName.get('content/resources/ñ.txt')!;
     expect(new TextDecoder().decode(entry.rawName)).toBe('content/resources/ñ.txt');
