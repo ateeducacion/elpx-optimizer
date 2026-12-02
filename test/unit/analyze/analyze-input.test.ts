@@ -200,6 +200,53 @@ describe('analyzeArchive: cancellation', () => {
     expect(completed).toBe(1);
   });
 
+  it('can be cancelled while it opens a nested or wrapped project (#91)', async () => {
+    const inner = buildElpx({});
+    for (const bytes of [zipFiles({ 'curso.elpx': inner }), zipFiles({ 'Año/content.xml': odeXml({}) })]) {
+      let cancelled = 0;
+      for (let k = 0; k < 200; k++) {
+        let checks = 0;
+        const signal: CancelSignal = {
+          get aborted() {
+            return ++checks > k;
+          },
+          addEventListener: () => undefined,
+          removeEventListener: () => undefined,
+        };
+        try {
+          const a = await analyzeArchive(new MemoryByteSource(bytes), { limits: limits(), signal });
+          expect(a.result.ok).toBe(true);
+          // A folder with a non-ASCII name: the shortened names are stored as UTF-8.
+          expect(a.archive?.byName.has('content.xml')).toBe(true);
+          break;
+        } catch (error) {
+          expect(error).toBeInstanceOf(CancelledError);
+          cancelled++;
+        }
+      }
+      expect(cancelled).toBeGreaterThan(2);
+    }
+  });
+
+  it('keeps the warnings of the inner package and names non-ASCII entries as UTF-8 (#91)', async () => {
+    // An inner entry whose name has no UTF-8 flag gets a name-encoding note, as in any package.
+    const latin1 = new Uint8Array([...enc.encode('content/resources/caf'), 0xe9, ...enc.encode('.txt')]);
+    const inner = craftZip(
+      [
+        { name: 'content.xml', data: odeXml({}) },
+        { name: latin1, data: 'x', flags: 0, central: { flags: 0 } },
+      ],
+      { comment: 'made by hand' },
+    );
+    const a = await analyzeBytes(zipFiles({ 'curso.elpx': inner }));
+    expect(codes(a)).toEqual(expect.arrayContaining(['package-container', 'zip-name-encoding', 'zip-archive-comment']));
+
+    const wrapped = await analyzeBytes(zipFiles({ 'p/content.xml': odeXml({}), 'p/content/resources/ñ.txt': 'x' }));
+    const entry = wrapped.archive!.byName.get('content/resources/ñ.txt')!;
+    expect(new TextDecoder().decode(entry.rawName)).toBe('content/resources/ñ.txt');
+    expect(entry.flags & 0x0800).toBe(0x0800);
+  });
+
   it('rethrows a cancellation raised by the media engine', async () => {
     const store = new MemoryStore();
     const engine = new FakeEngine(store);
