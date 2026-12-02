@@ -42,17 +42,23 @@ function stripCopyMarkers(base: string): string {
  * (Devanagari vowel signs, Japanese dakuten…) belong to their letters and stay, recomposed by NFC.
  */
 export function slugify(text: string): string {
-  return text
-    .normalize('NFKD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/ß/g, 'ss')
-    .replace(/[æÆ]/g, 'ae')
-    .replace(/[øØ]/g, 'o')
-    .replace(/[łŁ]/g, 'l')
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}\p{M}]+/gu, '-')
-    .replace(/^-+|-+$/g, '')
-    .normalize('NFC');
+  return (
+    text
+      .normalize('NFKD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/ß/g, 'ss')
+      .replace(/[æÆ]/g, 'ae')
+      .replace(/[øØ]/g, 'o')
+      .replace(/[łŁ]/g, 'l')
+      .toLowerCase()
+      // Variation selectors and enclosing marks (emoji, keycaps) belong to no letter, and a mark with no
+      // letter or digit to sit on would be left as an invisible name (a heart emoji alone gave U+FE0F).
+      .replace(/[\p{Variation_Selector}\p{Me}]/gu, '')
+      .replace(/(^|[^\p{L}\p{N}\p{M}])\p{M}+/gu, '$1')
+      .replace(/[^\p{L}\p{N}\p{M}]+/gu, '-')
+      .replace(/^-+|-+$/g, '')
+      .normalize('NFC')
+  );
 }
 
 /** The clean version of a file name (only the name: folders are not touched). A name with nothing to clean it into stays as it is. */

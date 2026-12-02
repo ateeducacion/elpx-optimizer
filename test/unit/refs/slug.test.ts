@@ -24,6 +24,11 @@ describe('slugify', () => {
     ['ガイド 2', 'ガイド-2'],
     ['Mapa de España – 地图', 'mapa-de-espana-地图'],
     ['!!!', ''],
+    // Emoji leave no invisible variation selector or keycap mark behind.
+    ['foto ❤️', 'foto'],
+    ['❤️', ''],
+    ['1️⃣ tema', '1-tema'],
+    ['हिन्दी फ़ोटो', 'हिन्दी-फ़ोटो'],
     ['', ''],
   ])('%j → %j', (input, expected) => {
     expect(slugify(input)).toBe(expected);
