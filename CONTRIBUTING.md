@@ -8,7 +8,6 @@ New features, enhancements, refactoring, architectural changes, public API chang
 
 Keep pull requests within the agreed scope and avoid unrelated changes. Maintainers may close pull requests that do not comply with this policy without detailed technical review. Approval of a proposal does not guarantee that its implementation will be merged. Existing contribution, testing and security requirements still apply.
 
-
 Thanks for helping. Code, identifiers and comments are in English; user-facing text of the web app
 exists in Spanish and English (`src/web/i18n.ts`).
 
