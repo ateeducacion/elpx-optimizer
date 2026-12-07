@@ -6,7 +6,7 @@ import { NodeResourceStore } from '../../src/adapters/node/resource-store.js';
 import { decideVideo, validateVideoCandidate, isWorthReplacing, type VideoOptions } from '../../src/core/media/video-policy.js';
 import { NATIVE_LIMITS } from '../../src/core/limits.js';
 import { sniff } from '../../src/core/media/sniff.js';
-import { MEDIA, nativeVideoAvailable } from '../helpers/native.js';
+import { MEDIA, ROOT, nativeVideoAvailable } from '../helpers/native.js';
 
 const available = nativeVideoAvailable();
 const base: VideoOptions = {
@@ -55,7 +55,10 @@ describe.runIf(available)('native video engine with the shared policy', () => {
     expect(info.video.encoders).toContain('libx264');
     expect(info.image.available).toBe(true);
     expect(info.versions['ffmpeg']).toBeTruthy();
-    expect(info.versions['sharp']).toBe('0.35.5');
+    const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as {
+      dependencies: Record<string, string>;
+    };
+    expect(info.versions['sharp']).toBe(pkg.dependencies['sharp']?.replace(/^[~^]/, ''));
   });
 
   it('re-encodes an inefficient MP4 into a smaller valid candidate', async () => {
