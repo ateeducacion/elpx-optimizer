@@ -606,3 +606,23 @@ describe('package-level checks', () => {
     expect(zipFiles({})).toBeInstanceOf(Uint8Array);
   });
 });
+
+it('reports XML lines across long fields and earlier properties visited last', async () => {
+  const xml = odeXml({
+    props: [['pp_title', '<img src="' + R + '/early.png">']],
+    components: [
+      { html: 'a😀\r\n'.repeat(2000) + '<img src="' + R + '/first.png">' },
+      { html: '<img src="' + R + '/late.png">', json: { url: R + '/last.png' } },
+    ],
+  });
+  const result = await analyzeBytes(buildElpx({ contentXml: xml }));
+  for (const [file, tag] of [
+    ['early.png', '<value>'],
+    ['first.png', '<htmlView>'],
+    ['late.png', '<htmlView>'],
+    ['last.png', '<jsonProperties>'],
+  ] as const) {
+    const start = xml.lastIndexOf(tag, xml.indexOf(file));
+    expect(refs(result, file)[0]!.location.line).toBe(xml.slice(0, start).split('\n').length);
+  }
+});
