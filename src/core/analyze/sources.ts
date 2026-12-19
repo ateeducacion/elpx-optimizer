@@ -17,13 +17,6 @@ export interface ScanSink {
   diagnostics: Diagnostic[];
 }
 
-/** Line number (1-based) of an offset in a text. */
-export function lineOf(text: string, offset: number): number {
-  let line = 1;
-  for (let i = 0; i < offset && i < text.length; i++) if (text.charCodeAt(i) === 10) line++;
-  return line;
-}
-
 function baseContext(
   entry: string,
   representation: Representation,
@@ -58,24 +51,34 @@ function xmlLift(content: XmlTextContent): Lift {
 /** Scans every component and HTML-bearing property of content.xml. */
 export function scanContentXml(ode: OdeDocument, limits: Limits, sink: ScanSink): void {
   const entry = 'content.xml';
+  // Fields can be visited out of order. Cache line numbers every 4 Ki code units to bound rescans.
+  const source = ode.xml.source;
+  const lines = [1];
+  function lineAt(content: XmlTextContent): number | undefined {
+    const first = content.chunks[0];
+    if (!first) return undefined;
+    const end = first.chunk.rawStart;
+    const stride = 4096;
+    const block = Math.min(Math.floor(end / stride), lines.length - 1);
+    let line = lines[block]!;
+    for (let i = block * stride; i < end; i++) {
+      if (source.charCodeAt(i) === 10) line++;
+      if ((i + 1) % stride === 0) lines.push(line);
+    }
+    return line;
+  }
+
   for (const component of ode.components) {
     const loc = componentLocation(ode, component);
     if (component.htmlView && component.htmlView.text.trim() !== '') {
-      const ctx = baseContext(
-        entry,
-        'editable',
-        { ...loc, field: 'htmlView', line: lineAt(ode, component.htmlView) },
-        xmlLift(component.htmlView),
-        limits,
-        sink,
-      );
+      const ctx = baseContext(entry, 'editable', { ...loc, field: 'htmlView', line: lineAt(component.htmlView) }, xmlLift(component.htmlView), limits, sink);
       scanHtml(component.htmlView.text, derive(ctx, { layer: xmlLayer(component.htmlView) }), true);
     }
     if (component.jsonProperties && component.jsonProperties.text.trim() !== '') {
       const ctx = baseContext(
         entry,
         'editable',
-        { ...loc, field: 'jsonProperties', line: lineAt(ode, component.jsonProperties) },
+        { ...loc, field: 'jsonProperties', line: lineAt(component.jsonProperties) },
         xmlLift(component.jsonProperties),
         limits,
         sink,
@@ -85,7 +88,7 @@ export function scanContentXml(ode: OdeDocument, limits: Limits, sink: ScanSink)
   }
   for (const prop of ode.properties) {
     if (prop.key === 'pp_screenshot' || prop.value.text.trim() === '') continue;
-    const ctx = baseContext(entry, 'editable', { field: `odeProperty:${prop.key}`, line: lineAt(ode, prop.value) }, xmlLift(prop.value), limits, sink);
+    const ctx = baseContext(entry, 'editable', { field: `odeProperty:${prop.key}`, line: lineAt(prop.value) }, xmlLift(prop.value), limits, sink);
     const child = derive(ctx, { layer: xmlLayer(prop.value) });
     if (looksLikeHtml(prop.value.text)) scanHtml(prop.value.text, child, true);
     else scanPlainText(prop.value.text, child);
@@ -94,11 +97,6 @@ export function scanContentXml(ode: OdeDocument, limits: Limits, sink: ScanSink)
 
 function xmlLayer(content: XmlTextContent): string {
   return content.chunks.some((c) => c.chunk.kind === 'cdata') ? 'xml-cdata' : 'xml-text';
-}
-
-function lineAt(ode: OdeDocument, content: XmlTextContent): number | undefined {
-  const first = content.chunks[0];
-  return first ? lineOf(ode.xml.source, first.chunk.rawStart) : undefined;
 }
 
 /** Scans a published HTML page or an HTML/SVG resource. */
