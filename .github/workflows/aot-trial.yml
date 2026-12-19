@@ -29,14 +29,9 @@ jobs:
           cp dist/cli/elpx-optimizer.mjs dist/cli/before.mjs
           git restore src/core/analyze/sources.ts
           bun run build:cli
-          for mode in standalone bytecode aot; do
-            flags=()
-            if [[ $mode == bytecode ]]; then flags=(--bytecode); fi
-            if [[ $mode == aot ]]; then flags=(--aot --aot-allow-code-from-disk); fi
-            time bun build --compile "${flags[@]}" --external sharp --external @jsquash/oxipng dist/cli/elpx-optimizer.mjs --outfile dist/cli/$mode
-            dist/cli/$mode doctor --json || true
-          done
+          time bun run build:cli:aot
           ls -l dist/cli
-      - run: bun scripts/benchmark.ts dist/cli/{before.mjs,standalone,bytecode,aot}
+          dist/cli/elpx-aot doctor --json
+      - run: bun scripts/benchmark.ts dist/cli/before.mjs dist/cli/elpx-aot
       - if: always()
         run: git diff --exit-code test/fixtures
