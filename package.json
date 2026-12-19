@@ -21,6 +21,7 @@
     "build": "bun run build:web && bun run build:cli",
     "build:web": "vite build",
     "build:cli": "bun scripts/build-cli.ts",
+    "benchmark": "bun run build:cli && bun scripts/benchmark.ts",
     "serve": "bun src/cli/bin.ts serve",
     "cli": "bun src/cli/bin.ts",
     "typecheck": "bun check -p tsconfig.core.json && bun check -p tsconfig.node.json && bun check -p tsconfig.web.json && bun check -p tsconfig.json",
