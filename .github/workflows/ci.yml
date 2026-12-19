@@ -15,7 +15,7 @@ concurrency:
 
 env:
   # 1.4.5 is the first stable release with bun fmt and bun check.
-  BUN_VERSION: 1.4.5
+  BUN_VERSION: 1.5.0
   NODE_VERSION: 24
 
 jobs:
@@ -25,8 +25,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
-        # bun lint only ships in Bun canary so far; the other jobs stay on BUN_VERSION.
-        with: { bun-version: canary }
+        with: { bun-version: '${{ env.BUN_VERSION }}' }
       - uses: actions/setup-node@v7
         with: { node-version: '${{ env.NODE_VERSION }}' }
       - run: bun install --frozen-lockfile

@@ -1,4 +1,4 @@
-# elpx-optimizer — common tasks. Requires Bun (>= 1.4.5, for bun fmt and bun check) and Node (>= 22).
+# elpx-optimizer — common tasks. Requires Bun (>= 1.5.0, for bun lint, bun fmt and bun check) and Node (>= 22).
 # Native video tests need ffmpeg/ffprobe; E2E needs Playwright browsers.
 
 BUN ?= bun
