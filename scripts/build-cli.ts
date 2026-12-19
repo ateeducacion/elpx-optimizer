@@ -20,14 +20,13 @@ const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as {
   engines: Record<string, string>;
 };
 
-const external = ['sharp', '@jsquash/oxipng'];
 const result = await Bun.build({
   entrypoints: [join(root, 'src', 'cli', 'bin.ts')],
   outdir: out,
   naming: 'elpx-optimizer.mjs',
   target: 'node',
   format: 'esm',
-  external,
+  external: ['sharp', '@jsquash/oxipng'],
   minify: false,
   sourcemap: 'none',
   banner: '#!/usr/bin/env node',
@@ -85,6 +84,16 @@ console.log(`CLI bundle written to ${bundle}`);
 
 // Host-local only. Keep real asset paths and launch qpdf with Bun instead of re-entering the CLI.
 if (process.argv.includes('--aot')) {
+  // A dynamic WASM path makes Bun interpret OxiPNG. Its initSync reuses this compiled instance.
+  const entry = join(out, 'aot-entry.mjs');
+  writeFileSync(
+    entry,
+    `import source wasm from '@jsquash/oxipng/codec/pkg/squoosh_oxipng_bg.wasm';
+import { initSync } from '@jsquash/oxipng/codec/pkg/squoosh_oxipng.js';
+initSync(wasm);
+await import('./elpx-optimizer.mjs');
+`,
+  );
   const result = Bun.spawnSync(
     [
       process.execPath,
@@ -92,8 +101,11 @@ if (process.argv.includes('--aot')) {
       '--compile-in-place',
       '--define',
       `process.execPath=${JSON.stringify(process.execPath)}`,
-      ...external.flatMap((name) => ['--external', name]),
-      bundle,
+      '--external',
+      'sharp',
+      '--external',
+      '@jsquash/oxipng/codec/pkg/squoosh_oxipng.js',
+      entry,
       '--outfile',
       join(out, 'elpx-aot'),
     ],
