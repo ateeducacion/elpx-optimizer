@@ -44,7 +44,10 @@ function bench(name: string, args: string[]) {
         const report: OptimizationReport = value;
         equal(report.output?.size, statSync(output).size);
         for (const check of report.validations) equal(check.ok, true);
-        comparable = [report.input, report.status, report.operations.map(({ op, path, status }) => [op, path, status]), report.diagnostics];
+        // Parallel image jobs finish in different orders.
+        const operations = report.operations.map(({ id, op, path, status }) => ({ id, op, path, status }));
+        operations.sort((a, b) => a.id.localeCompare(b.id));
+        comparable = [report.input, report.status, operations, report.diagnostics];
       }
       expected ??= comparable;
       deepStrictEqual(comparable, expected);
