@@ -20,13 +20,14 @@ const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as {
   engines: Record<string, string>;
 };
 
+const external = ['sharp', '@jsquash/oxipng'];
 const result = await Bun.build({
   entrypoints: [join(root, 'src', 'cli', 'bin.ts')],
   outdir: out,
   naming: 'elpx-optimizer.mjs',
   target: 'node',
   format: 'esm',
-  external: ['sharp', '@jsquash/oxipng'],
+  external,
   minify: false,
   sourcemap: 'none',
   banner: '#!/usr/bin/env node',
@@ -81,3 +82,22 @@ writeFileSync(
   `# elpx-optimizer CLI ${pkg.version}\n\nRun: \`npx elpx-optimizer optimize curso.elpx\`, or install: \`npm install -g elpx-optimizer\` (or \`./elpx-optimizer-${pkg.version}.tgz\` from a release; downloads sharp, OxiPNG and qpdf-wasm), or run \`node elpx-optimizer.mjs\` after \`npm install\` in this folder.\nVideo and audio optimization need ffmpeg and ffprobe on PATH (or --ffmpeg/--ffprobe); PDFs use qpdf compiled to WebAssembly (no install). See https://github.com/ateeducacion/elpx-optimizer.\n`,
 );
 console.log(`CLI bundle written to ${bundle}`);
+
+// Host-local only. Keep real asset paths and launch qpdf with Bun instead of re-entering the CLI.
+if (process.argv.includes('--aot')) {
+  const result = Bun.spawnSync(
+    [
+      process.execPath,
+      'compile',
+      '--compile-in-place',
+      '--define',
+      `process.execPath=${JSON.stringify(process.execPath)}`,
+      ...external.flatMap((name) => ['--external', name]),
+      bundle,
+      '--outfile',
+      join(out, 'elpx-aot'),
+    ],
+    { stdout: 'inherit', stderr: 'inherit' },
+  );
+  process.exit(result.exitCode);
+}

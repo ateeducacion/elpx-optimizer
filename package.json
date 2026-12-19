@@ -21,6 +21,7 @@
     "build": "bun run build:web && bun run build:cli",
     "build:web": "vite build",
     "build:cli": "bun scripts/build-cli.ts",
+    "build:cli:aot": "bun scripts/build-cli.ts --aot",
     "benchmark": "bun run build:cli && bun scripts/benchmark.ts",
     "serve": "bun src/cli/bin.ts serve",
     "cli": "bun src/cli/bin.ts",

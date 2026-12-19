@@ -16,14 +16,19 @@ const modes = new Map([
 ]);
 for (const path of process.argv.slice(2)) modes.set(path, path.endsWith('.mjs') ? ['bun', path] : [path]);
 
+const capable = [...modes].filter(([key, cmd]) => {
+  const ok = Bun.spawnSync([...cmd, 'doctor', '--json'], { timeout: 60_000 }).exitCode === 0;
+  if (!ok) console.error(`${key} failed doctor, skipping optimization cases`);
+  return ok;
+});
+
 function median(values: number[]) {
   return values.sort((a, b) => a - b)[Math.floor(values.length / 2)]!;
 }
 
 function bench(name: string, args: string[]) {
-  // Compiled probes cannot reliably load sharp or launch qpdf.
-  const media = args[0] === 'optimize';
-  const commands = [...modes].filter(([, cmd]) => !media || cmd.length === 2);
+  const commands = args[0] === 'optimize' ? [...capable] : [...modes];
+  if (!commands.length) return;
   const samples = new Map(commands.map(([key]) => [key, { wall: [] as number[], cpu: [] as number[], rss: [] as number[], sizes: [] as number[] }]));
   let expected: unknown;
   for (let round = 0; round <= 5; round++) {
