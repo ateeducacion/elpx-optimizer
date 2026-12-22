@@ -40,6 +40,7 @@ const CODES: Record<string, string> = {
   CASE_COLLISION: 'zip-case-collision',
   MALFORMED_JSON_PROPERTIES: 'json-properties-malformed',
   ORPHAN_PAGE: 'ode-orphan-page',
+  BROKEN_INTERNAL_LINK: 'broken-internal-link',
   DUPLICATE_ID: 'ode-duplicate-id',
   NO_PAGES: 'ode-missing-nav',
   MISSING_NAV_STRUCTURES: 'ode-missing-nav',
@@ -55,7 +56,7 @@ const CODES: Record<string, string> = {
   LOCAL_FILE_REFERENCE: 'root-relative-reference',
 };
 /** Corpus codes validate does not report: unused files are an optimize finding (inspect), not a defect; the rest it does not look for. */
-const IGNORED_CODES = ['UNUSED_RESOURCE', 'BROKEN_INTERNAL_LINK', 'EMPTY_RESOURCE', 'PAGE_CYCLE'];
+const IGNORED_CODES = ['UNUSED_RESOURCE', 'EMPTY_RESOURCE', 'PAGE_CYCLE'];
 
 /** `{{context_path}}/…` references in each iDevice, in document order. */
 function referenceCounts(bytes: Uint8Array): number[] {
@@ -156,6 +157,11 @@ describe('validating a corpus package', () => {
 
   it.each(accepted.filter((c) => c.category === 'valid'))('$id has no errors', async (c) => {
     expect((await diagnostics(c.file)).filter((d) => d.severity === 'error')).toEqual([]);
+  });
+
+  it('valid/internal-links: links to pages that exist are not reported', async () => {
+    const c = cases.find((x) => x.id === 'valid/internal-links')!;
+    expect((await diagnostics(c.file)).map((d) => d.code)).not.toContain('broken-internal-link');
   });
 
   const expected = [...accepted, ...cases.filter((c) => KEPT_THOUGH_BROKEN.includes(c.id))].flatMap((c) =>

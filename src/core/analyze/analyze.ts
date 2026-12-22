@@ -233,7 +233,7 @@ export async function analyzeArchive(source: ByteSource, options: AnalyzeOptions
     userScope,
   );
   const references = resolveAll(sink.found, index);
-  diagnostics.push(...referenceDiagnostics(references));
+  diagnostics.push(...referenceDiagnostics(references, new Set(ode.pages.map((p) => p.id))));
 
   // Other package checks.
   if (ode.hasDoctype && ode.xml.doctype?.externalId?.includes('content.dtd') && !archive.byName.has('content.dtd')) {
@@ -574,7 +574,7 @@ function toRecord(r: ReferenceInternal): AnalysisResult['references'][number] {
 }
 
 /** Diagnostics derived from reference resolution (deduplicated per location and value). */
-function referenceDiagnostics(refs: readonly ReferenceInternal[]): Diagnostic[] {
+function referenceDiagnostics(refs: readonly ReferenceInternal[], pageIds: ReadonlySet<string>): Diagnostic[] {
   const out: Diagnostic[] = [];
   for (const r of refs) {
     const loc = r.location;
@@ -645,6 +645,13 @@ function referenceDiagnostics(refs: readonly ReferenceInternal[]): Diagnostic[] 
         }
         if (r.percentEncoded) out.push(diagnostic('percent-encoded-reference', `"${shown}" is percent-encoded`, { resource: r.target!, location: loc }));
         break;
+      case 'ignored': {
+        // The published pages repeat the links of content.xml: they are reported once, where they are edited.
+        const page = loc.entry === 'content.xml' ? /^exe-node:([^#]*)/i.exec(r.value.trim())?.[1] : undefined;
+        if (page !== undefined && !pageIds.has(page))
+          out.push(diagnostic('broken-internal-link', `Link to a page that does not exist: "${shown}"`, { location: loc, details: { reference: r.value } }));
+        break;
+      }
       default:
         break;
     }

@@ -237,6 +237,24 @@ describe('reference forms and resolution rules', () => {
     expect(entry(a, 'content/resources/doc final.pdf').references).toBe(1);
   });
 
+  it('reports links to pages that do not exist, once and where they are edited', async () => {
+    const link = (to: string) => `<a href="exe-node:${to}">x</a>`;
+    const probe = await analyzeBytes(buildElpx({ components: [{ html: link('gone') }] }));
+    const page = diags(probe, 'broken-internal-link')[0]!.location!.pageId!;
+    const broken = `${link('gone')}${link('gone#top')}${link('')}`;
+    const a = await analyzeBytes(
+      buildElpx({
+        components: [{ html: `${link(page)}${link(`${page}#top`)}${broken}` }],
+        files: { 'html/extra.html': `<!DOCTYPE html><html><body>${broken}</body></html>` },
+      }),
+    );
+    expect(diags(a, 'broken-internal-link').map((d) => [d.severity, d.location?.entry, d.details?.reference])).toEqual([
+      ['warning', 'content.xml', 'exe-node:gone'],
+      ['warning', 'content.xml', 'exe-node:gone#top'],
+      ['warning', 'content.xml', 'exe-node:'],
+    ]);
+  });
+
   it('keeps whole placeholder values with spaces in JSON as one reference', async () => {
     const mapa = `<div class="mapa-DataGame js-hidden">${JSON.stringify({ url: `${R}/juego/mi mapa.png`, text: `${R}/fondo.png es el fondo` })}</div>`;
     const a = await analyzeBytes(
