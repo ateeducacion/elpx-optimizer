@@ -31,7 +31,7 @@
         "@vitest/browser": "5.1.2",
         "@vitest/browser-playwright": "5.1.2",
         "@vitest/coverage-v8": "5.1.2",
-        "elpx-test-corpus": "github:ateeducacion/elpx-test-corpus#e6d8fda51fae1c804091058743dcd60d91324143",
+        "elpx-test-corpus": "github:ateeducacion/elpx-test-corpus#v0.5.0",
         "playwright": "1.66.0",
         "sass": "1.109.0",
         "vite": "8.4.4",
@@ -280,7 +280,7 @@
 
     "detect-libc": ["detect-libc@2.1.2", "", {}, "sha512-Btj2BOOO83o3WyH59e8MgXsxEQVcarkUOpEYrubB0urwnN10yQ364rsiByU11nZlqWYZm05i/of7io4mzihBtQ=="],
 
-    "elpx-test-corpus": ["elpx-test-corpus@github:ateeducacion/elpx-test-corpus#e6d8fda", { "dependencies": { "@xmldom/xmldom": "^0.9.12", "fflate": "^0.8.4" }, "bin": { "elpx-corpus": "src/cli.ts" } }, "ateeducacion-elpx-test-corpus-e6d8fda", "sha512-ttcoezxiF4jkiiMBXk/oRnTkJSVQgdAXBJel/BE9CdHv53u9EtYvshf5faa7HD7V82sIBgc7fcvWq+gH8yzCCA=="],
+    "elpx-test-corpus": ["elpx-test-corpus@github:ateeducacion/elpx-test-corpus#00bac55", { "dependencies": { "@xmldom/xmldom": "^0.9.12", "fflate": "^0.8.4" }, "bin": { "elpx-corpus": "src/cli.ts" } }, "ateeducacion-elpx-test-corpus-00bac55", "sha512-jXNBEY+VNLr/jWoN/RH3SX5YxOtyiXycV5hMgPEenlruY0ripn0h4s+jYzgC7HbWuD542ngKlxoAailUg/YzUg=="],
 
     "entities": ["entities@9.0.0", "", {}, "sha512-oJFNDJg3kTPwAD1cNn2+WmUq4wFoo09npc3Ydf1D7ED4smRiWrsKnaLxykrTWgyGEcusc87P5dxlAleol9kpkg=="],
 
