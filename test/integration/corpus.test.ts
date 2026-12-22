@@ -19,10 +19,12 @@ const video = nativeVideoAvailable();
 const CONTAINED = ['edge/wrapped-in-folder', 'edge/nested-package'];
 /** eXeLearning cannot import these (exelearning#2865); the optimizer keeps their content and validate reports them. */
 const KEPT_THOUGH_BROKEN = ['invalid/missing-page-id'];
+/** eXeLearning opens these, with something lost; the optimizer does not write a package it cannot read whole. */
+const REFUSED_THOUGH_OPENED = ['invalid/corrupted-resource', 'invalid/encoding-mismatch'];
 /** Every package eXeLearning opens and that is safe to read. */
-const accepted = cases.filter((c) => c.expected.fingerprint);
-/** Not a usable package, or one with an entry that climbs out of the extraction folder. */
-const refused = cases.filter((c) => c.expected.errors.some((e) => /^(ZIP_|CONTENT_XML_|XML_|NESTED_|UNSAFE_)/.test(e)));
+const accepted = cases.filter((c) => c.expected.fingerprint && !REFUSED_THOUGH_OPENED.includes(c.id));
+/** Not a usable package, one that is not safe to read, or a project of eXeLearning 2.x. */
+const refused = cases.filter((c) => !accepted.includes(c) && !KEPT_THOUGH_BROKEN.includes(c.id));
 /**
  * Leaves every file where it is and as many as there were, so the content must be identical. Audio is
  * off because WAV, AIFF and FLAC are converted to MP3, which renames them.
@@ -44,9 +46,16 @@ const CODES: Record<string, string> = {
   MISSING_PAGE_ID: 'ode-structure',
   MISSING_BLOCK_PAGE_ID: 'ode-structure',
   MISSING_COMP_PAGE_ID: 'ode-structure',
+  MISSING_BLOCK_ID: 'ode-structure',
+  MISSING_COMP_BLOCK_ID: 'ode-structure',
+  MISSING_IDEVICE_ID: 'ode-structure',
+  MISSING_IDEVICE_TYPE: 'ode-structure',
+  RESOURCE_TYPE_MISMATCH: 'extension-mismatch',
+  INSECURE_REMOTE: 'external-reference',
+  LOCAL_FILE_REFERENCE: 'root-relative-reference',
 };
-/** Corpus codes validate does not report on purpose: unused files are an optimize finding (inspect), not a defect. */
-const IGNORED_CODES = ['UNUSED_RESOURCE'];
+/** Corpus codes validate does not report: unused files are an optimize finding (inspect), not a defect; the rest it does not look for. */
+const IGNORED_CODES = ['UNUSED_RESOURCE', 'BROKEN_INTERNAL_LINK', 'EMPTY_RESOURCE', 'PAGE_CYCLE'];
 
 /** `{{context_path}}/…` references in each iDevice, in document order. */
 function referenceCounts(bytes: Uint8Array): number[] {
@@ -56,14 +65,13 @@ function referenceCounts(bytes: Uint8Array): number[] {
 }
 
 describe('the corpus as this suite reads it', () => {
-  it('puts every case in exactly one group', () => {
-    const groups = [accepted.map((c) => c.id), refused.map((c) => c.id), KEPT_THOUGH_BROKEN].flat();
-    expect(groups.toSorted()).toEqual(cases.map((c) => c.id).toSorted());
+  it('refuses only packages with an error, and the 2.x project', () => {
+    expect(refused.filter((c) => c.category !== 'invalid').map((c) => c.id)).toEqual(['edge/legacy-elp']);
   });
 
   it('has every case this suite names', () => {
     const ids = new Set(cases.map((c) => c.id));
-    expect([...CONTAINED, ...KEPT_THOUGH_BROKEN, VIDEO].filter((id) => !ids.has(id))).toEqual([]);
+    expect([...CONTAINED, ...KEPT_THOUGH_BROKEN, ...REFUSED_THOUGH_OPENED, VIDEO].filter((id) => !ids.has(id))).toEqual([]);
   });
 
   it('maps or ignores every diagnostic code of the cases validate reads', () => {
