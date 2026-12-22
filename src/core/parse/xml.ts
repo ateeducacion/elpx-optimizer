@@ -54,6 +54,9 @@ export interface XmlParseOptions {
 }
 
 const PREDEFINED: Record<string, string> = { lt: '<', gt: '>', amp: '&', quot: '"', apos: "'" };
+/** Characters XML 1.0 forbids, even inside CDATA: eXeLearning does not open a file that has one. */
+// oxlint-disable-next-line no-control-regex
+const FORBIDDEN = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/;
 const NAME_START = /[A-Za-z_:À-￿]/;
 const NAME_CHAR = /[A-Za-z0-9_:.\-·À-￿]/;
 
@@ -72,7 +75,11 @@ class XmlParser {
   ) {}
 
   parse(): XmlDocument {
-    if (this.src.includes('\u0000')) this.fail('NUL character in XML');
+    const forbidden = this.src.search(FORBIDDEN);
+    if (forbidden >= 0) {
+      this.pos = forbidden;
+      this.fail(`Forbidden character U+${this.src.charCodeAt(forbidden).toString(16).toUpperCase().padStart(4, '0')} in XML`);
+    }
     if (this.src.charCodeAt(0) === 0xfeff) this.pos = 1;
     this.prolog();
     if (!this.src.startsWith('<', this.pos)) this.fail('Missing root element');
