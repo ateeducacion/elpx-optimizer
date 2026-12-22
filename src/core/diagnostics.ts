@@ -79,6 +79,11 @@ export const DIAGNOSTIC_CODES = {
   'ode-missing-nav': { severity: 'warning', category: 'structure', description: 'content.xml has no pages (odeNavStructures missing or empty).' },
   'ode-duplicate-id': { severity: 'warning', category: 'structure', description: 'The same page/block/component id appears more than once.' },
   'ode-orphan-page': { severity: 'warning', category: 'structure', description: 'A page points to a parent page that does not exist.' },
+  'broken-internal-link': {
+    severity: 'warning',
+    category: 'structure',
+    description: 'A link to another page (exe-node:) names a page that does not exist; it does nothing in the exported site.',
+  },
   'json-properties-malformed': {
     severity: 'warning',
     category: 'structure',
