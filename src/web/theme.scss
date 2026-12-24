@@ -2,6 +2,24 @@
 // interface uses are included; nothing is loaded from a CDN (the page's
 // Content-Security-Policy allows same-origin styles only).
 
+@use 'sass:color';
+@use 'sass:math';
+
+// Sass 2 removed these global functions, but Bootstrap 5 still calls them. The
+// channels are rounded as before: Bootstrap uses them as list indexes.
+@function red($color) {
+  @return math.round(color.channel($color, 'red', $space: rgb));
+}
+@function green($color) {
+  @return math.round(color.channel($color, 'green', $space: rgb));
+}
+@function blue($color) {
+  @return math.round(color.channel($color, 'blue', $space: rgb));
+}
+@function opacity($color) {
+  @return color.channel($color, 'alpha');
+}
+
 // Indigo of the Área de Tecnología Educativa logo.
 $primary: #3f4c8a;
 $success: #1c7c5c;

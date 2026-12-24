@@ -210,6 +210,11 @@ Bootstrap's `data-bs-theme`. Bootstrap Icons are imported as SVG text (`?raw`) a
 elements with `DOMParser`; only the app's own icon files are parsed that way, never project data.
 Bootstrap's JavaScript is not used (D14). The CSP did not change.
 
+Sass 2 removed the global `red()`, `green()`, `blue()` and `opacity()` functions, and Bootstrap 5
+[will keep using them](https://github.com/twbs/bootstrap/issues/43729). `theme.scss` defines them with
+`color.channel()`, so the theme compiles with Sass 1 and 2. They can go when the app moves to
+Bootstrap 6.
+
 ## D14. Native `<dialog>` instead of Bootstrap's JavaScript
 
 The licenses panel, the CLI and skill help panel and the preview window are `<dialog>` elements
