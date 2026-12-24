@@ -116,7 +116,7 @@ export default defineConfig({
   },
   css: {
     // Bootstrap 5.3's Sass still uses @import and global functions; its deprecation notices are not ours.
-    preprocessorOptions: { scss: { quietDeps: true, silenceDeprecations: ['import', 'global-builtin', 'color-functions', 'if-function'] } },
+    preprocessorOptions: { scss: { quietDeps: true, silenceDeprecations: ['import', 'global-builtin', 'if-function'] } },
   },
   worker: { format: 'es', plugins: () => [qpdfNodeBuiltinsPlugin()] },
   optimizeDeps: {
