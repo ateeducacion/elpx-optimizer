@@ -234,6 +234,8 @@ function deferred<T>(): { promise: Promise<T>; resolve: (v: T) => void; reject: 
     resolve = res;
     reject = rej;
   });
+  // A test may reject before the app asks for the promise; that is not an unhandled error.
+  promise.catch(() => {});
   return { promise, resolve, reject };
 }
 
