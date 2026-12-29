@@ -65,9 +65,10 @@ assets.
 
 ## Fixtures
 
-- [`elpx-test-corpus`](https://github.com/ateeducacion/elpx-test-corpus) (dev dependency, pinned to a
-  tag): the corpus shared by the elpx tools. Synthetic, seeded packages (valid, edge and invalid) with
-  expected results, among them the fingerprint of what learners and teachers see.
+- [`elpx-test-corpus`](https://github.com/ateeducacion/elpx-test-corpus) (dev dependency from npm, pinned
+  to an exact version like the others): the corpus shared by the elpx tools. Synthetic, seeded packages
+  (valid, edge and invalid) with expected results, among them the fingerprint of what learners and
+  teachers see.
   `test/integration/corpus.test.ts` puts every case in one group and fails on a case left out. Packages
   eXeLearning opens are optimized twice: with files left as they are (`--no-audio` too, since WAV becomes
   MP3) the fingerprint is identical; with the default options only resource paths may change, no
