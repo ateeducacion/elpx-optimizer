@@ -2303,7 +2303,8 @@ describe('project thumbnail', () => {
     expect(app.readOptions($<HTMLFormElement>('form.options'))).not.toHaveProperty('screenshot');
 
     button('Regenerate from the first page').click();
-    await waitFor(() => status().startsWith('New thumbnail ready'), 5000, 'regenerated');
+    // Drawing and encoding the image takes a third of a second, and ten times more on a busy runner.
+    await waitFor(() => status().startsWith('New thumbnail ready'), 30_000, 'regenerated');
     expect($('.screenshot img').getAttribute('alt')).toBe('New project thumbnail');
     expect($('.screenshot-current').textContent).toBe('New thumbnail ready.');
     const options = app.readOptions($<HTMLFormElement>('form.options'));
@@ -2327,10 +2328,10 @@ describe('project thumbnail', () => {
   it('takes an uploaded 16:9 image and refuses other shapes, in the interface language', async () => {
     await toReview(analysisResult({ entries: WITH_PAGE }));
     await upload(await png(1000, 1000));
-    await waitFor(() => status() !== 'Preparing the thumbnail…' && status() !== '', 5000, 'refused');
+    await waitFor(() => status() !== 'Preparing the thumbnail…' && status() !== '', 30_000, 'refused');
     expect(status()).toBe('The image must be 16:9 and at least 600 px wide.');
     await upload(await png(1920, 1080));
-    await waitFor(() => status().startsWith('New thumbnail ready'), 5000, 'uploaded');
+    await waitFor(() => status().startsWith('New thumbnail ready'), 30_000, 'uploaded');
     expect(app.readOptions($<HTMLFormElement>('form.options')).screenshot?.size).toBeGreaterThan(0);
   });
 
@@ -2341,7 +2342,7 @@ describe('project thumbnail', () => {
     input.dispatchEvent(new Event('change'));
     expect(status()).toBe('');
     button('Regenerate from the first page').click();
-    await waitFor(() => status().startsWith('The thumbnail could not'), 5000, 'error');
+    await waitFor(() => status().startsWith('The thumbnail could not'), 30_000, 'error');
     expect(status()).toBe('The thumbnail could not be prepared: worker gone');
     expect(button('Regenerate from the first page').disabled).toBe(false);
   });
@@ -2354,7 +2355,7 @@ describe('project thumbnail', () => {
     const big = new Blob([new Uint8Array(9 * 1024 * 1024)]);
     const spy = vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementationOnce((callback) => callback(big));
     await upload(source);
-    await waitFor(() => status().startsWith('The thumbnail could not'), 5000, 'refused');
+    await waitFor(() => status().startsWith('The thumbnail could not'), 30_000, 'refused');
     expect(status()).toBe(`The thumbnail could not be prepared: larger than ${8 * 1024 * 1024} bytes`);
     spy.mockRestore();
     expect(root.querySelector('.screenshot img')).toBeNull();
@@ -2364,7 +2365,7 @@ describe('project thumbnail', () => {
   it('sends the new thumbnail with the plan that names it', async () => {
     await toReview(analysisResult({ entries: WITH_PAGE }));
     await upload(await png(1280, 720));
-    await waitFor(() => status().startsWith('New thumbnail ready'), 5000, 'uploaded');
+    await waitFor(() => status().startsWith('New thumbnail ready'), 30_000, 'uploaded');
     const options = app.readOptions($<HTMLFormElement>('form.options'));
     await waitFor(() => thumbs.planCalls.at(-1)?.screenshot?.sha256 === options.screenshot!.sha256, 2000, 'planned');
     const op = { id: 's', op: 'replace-screenshot', path: 'screenshot.png', size: 13_917, after: options.screenshot!.size, added: false } as PlanOperation;
